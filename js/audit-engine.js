@@ -11,6 +11,11 @@
     const MAX_GEMINI_CHARS = 350000;
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
+    // Clause headings. Every alternative already absorbs trailing spaces and tabs, so the
+    // pattern has no separate trailing [ \t]*: that overlap made numbered headings followed
+    // by long runs of spaces backtrack quadratically (ReDoS). This form matches in linear time.
+    const CLAUSE_HEADING = /^(?:[ \t]*#{1,6}[ \t]*)?(?:(?:PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|S[ÉE]PTIMA|OCTAVA|NOVENA|D[ÉE]CIMA)(?:[ \t]+[A-ZÁÉÍÓÚÑ]+)?\.[ \t]+[^\r\n]+|(?:CL[ÁA]USULA|ART[ÍI]CULO)[ \t]+\d+[. :—-]+[^\r\n]+|\d+[.)][ \t]+[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ \t/—-]{3,})\r?$/gm;
+
     const PRIORITY_WEIGHT = { alta: 1.35, media: 1, baja: 0.45 };
 
     const MODELS = [
@@ -141,7 +146,7 @@
     AUDIT_SCHEMA.required.push('coverage', 'clauseReviews');
 
     function reviewUnits(text) {
-        const heading = /^(?:[ \t]*#{1,6}[ \t]*)?(?:(?:PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|S[ÉE]PTIMA|OCTAVA|NOVENA|D[ÉE]CIMA)(?:[ \t]+[A-ZÁÉÍÓÚÑ]+)?\.[ \t]+[^\r\n]+|(?:CL[ÁA]USULA|ART[ÍI]CULO)[ \t]+\d+[. :—-]+[^\r\n]+|\d+[.)][ \t]+[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ \t/—-]{3,})[ \t]*\r?$/gm;
+        const heading = CLAUSE_HEADING;
         const positions = [0, ...Array.from(text.matchAll(heading), x => x.index).filter(x => x > 0), text.length];
         const result = [];
         for (let i = 0; i < positions.length - 1; i++) {
@@ -463,7 +468,7 @@
     function contextMatches(text, rule) {
         // Blank lines preserve the contract's paragraphs. Explicit numbered headings also
         // separate clauses when extraction removes blank lines. Never join distant clauses.
-        const heading = /^(?:[ \t]*#{1,6}[ \t]*)?(?:(?:PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|S[ÉE]PTIMA|OCTAVA|NOVENA|D[ÉE]CIMA)(?:[ \t]+[A-ZÁÉÍÓÚÑ]+)?\.[ \t]+[^\r\n]+|(?:CL[ÁA]USULA|ART[ÍI]CULO)[ \t]+\d+[. :—-]+[^\r\n]+|\d+[.)][ \t]+[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ \t/—-]{3,})[ \t]*\r?$/gm;
+        const heading = CLAUSE_HEADING;
         const headings = Array.from(text.matchAll(heading));
         // When explicit clause headings exist, blank lines are formatting within a clause.
         // Without headings, retain conservative paragraph boundaries.

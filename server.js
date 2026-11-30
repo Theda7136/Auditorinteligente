@@ -610,16 +610,25 @@ function createServer(options = {}) {
     }
 
     return http.createServer(async (request, response) => {
-        response.setHeader('X-Content-Type-Options', 'nosniff');
-        response.setHeader('Referrer-Policy', 'same-origin');
-        response.setHeader('X-Frame-Options', 'DENY');
-        if (process.env.NODE_ENV === 'production' && isSecureRequest(request, trustedProxyList)) {
-            response.setHeader('Strict-Transport-Security', 'max-age=31536000');
-        }
-        response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob: https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
-        const pathname = new URL(request.url, 'http://localhost').pathname;
-
         try {
+            response.setHeader('X-Content-Type-Options', 'nosniff');
+            response.setHeader('Referrer-Policy', 'same-origin');
+            response.setHeader('X-Frame-Options', 'DENY');
+            if (process.env.NODE_ENV === 'production' && isSecureRequest(request, trustedProxyList)) {
+                response.setHeader('Strict-Transport-Security', 'max-age=31536000');
+            }
+            response.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob: https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'");
+
+            let pathname;
+            try {
+                pathname = new URL(request.url, 'http://localhost').pathname;
+            } catch (error) {
+                // Node's HTTP parser accepts some targets (e.g. `//[`) that URL rejects.
+                // Parsing outside the try made one such request crash the whole process.
+                sendJson(response, 400, { code: 'BAD_REQUEST', error: 'La URL de la solicitud no es válida.' });
+                return;
+            }
+
             if (await handleAuth(request, response, pathname)) return;
 
             if (request.method === 'GET' && pathname === '/api/health') {
@@ -717,6 +726,12 @@ function createServer(options = {}) {
             }
             serveStatic(request, response);
         } catch (error) {
+            // If a response was already started, it cannot carry a JSON error; close it
+            // instead so the error never escapes as an unhandled rejection.
+            if (response.headersSent) {
+                response.destroy();
+                return;
+            }
             sendJson(response, error.status || 500, {
                 code: 'SERVER_ERROR',
                 error: error.status ? error.message : 'Ocurrió un error interno en el servidor.'
