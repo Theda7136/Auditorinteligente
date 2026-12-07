@@ -1,5 +1,7 @@
 # Auditor Inteligente
 
+![Auditor Inteligente revisando un contrato de ejemplo](docs/portada.svg)
+
 Aplicación web para revisar riesgos contractuales y preparar negociaciones. El análisis puede ejecutarse con reglas locales o con Gemini. No sustituye el criterio de un abogado.
 
 ## Estado de la auditoría
